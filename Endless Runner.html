@@ -1,0 +1,1284 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Endless Runner</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Orbitron:wght@600;800;900&display=swap');
+
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: manipulation;
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            background: radial-gradient(circle at top, #0f172a 0%, #020617 100%);
+            color: #f8fafc;
+            font-family: 'Fredoka', sans-serif;
+            overflow: hidden;
+            height: 100vh;
+            width: 100vw;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .arcade-font {
+            font-family: 'Orbitron', sans-serif;
+        }
+
+        /* Subtle Scannable QR Background Layer */
+        #bg-qr-layer {
+            position: fixed;
+            inset: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            pointer-events: none;
+            z-index: 1;
+            opacity: 0.14;
+            transition: opacity 0.4s ease;
+        }
+
+        #bg-qr-card {
+            background: #ffffff;
+            padding: 16px;
+            border-radius: 24px;
+            border: 8px solid #0ea5e9;
+            box-shadow: 0 0 60px rgba(14, 165, 233, 0.35);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        #bg-qr-card img, #bg-qr-card canvas {
+            width: min(55vw, 280px) !important;
+            height: min(55vw, 280px) !important;
+            image-rendering: pixelated;
+        }
+
+        .game-shell {
+            position: relative;
+            z-index: 10;
+            width: 100%;
+            max-width: 980px;
+            height: 100vh;
+            max-height: 760px;
+            display: flex;
+            flex-direction: column;
+            padding: 10px;
+            gap: 10px;
+        }
+
+        .hud-bar {
+            background: rgba(15, 23, 42, 0.78);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(56, 189, 248, 0.35);
+            border-radius: 16px;
+            padding: 8px 14px;
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.45);
+        }
+
+        .canvas-wrap {
+            position: relative;
+            flex: 1;
+            width: 100%;
+            min-height: 260px;
+            border-radius: 20px;
+            overflow: hidden;
+            border: 2px solid rgba(56, 189, 248, 0.5);
+            box-shadow: 0 0 35px rgba(14, 165, 233, 0.25), inset 0 0 40px rgba(2, 6, 23, 0.7);
+            background: rgba(2, 6, 23, 0.52);
+        }
+
+        canvas#gameCanvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+
+        /* Arcade Styled Buttons */
+        .game-btn {
+            position: relative;
+            border: none;
+            border-radius: 16px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: transform 0.1s ease, box-shadow 0.1s ease, filter 0.15s ease;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+        }
+
+        .game-btn:active {
+            transform: translateY(3px) scale(0.97);
+        }
+
+        .btn-jump {
+            background: linear-gradient(135deg, #06b6d4 0%, #2563eb 100%);
+            color: #fff;
+            box-shadow: 0 6px 0 #1e3a8a, 0 12px 24px rgba(37, 99, 235, 0.45);
+            border: 2px solid #67e8f9;
+        }
+
+        .btn-duck {
+            background: linear-gradient(135deg, #f59e0b 0%, #ea580c 100%);
+            color: #fff;
+            box-shadow: 0 6px 0 #7c2d12, 0 12px 24px rgba(234, 88, 12, 0.45);
+            border: 2px solid #fde047;
+        }
+
+        .btn-danger {
+            background: linear-gradient(135deg, #ef4444 0%, #991b1b 100%);
+            color: #fff;
+            box-shadow: 0 6px 0 #450a0a, 0 12px 24px rgba(239, 68, 68, 0.45);
+            border: 2px solid #fca5a5;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+            color: #fff;
+            box-shadow: 0 6px 0 #064e3b, 0 12px 24px rgba(16, 185, 129, 0.45);
+            border: 2px solid #6ee7b7;
+        }
+
+        /* Modal Overlays */
+        .overlay-modal {
+            position: absolute;
+            inset: 0;
+            z-index: 30;
+            background: rgba(2, 6, 23, 0.82);
+            backdrop-filter: blur(6px);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 16px;
+        }
+
+        .qr-pay-card {
+            background: #ffffff;
+            color: #0f172a;
+            border-radius: 26px;
+            border: 6px solid #0ea5e9;
+            box-shadow: 0 0 0 6px #0f172a, 0 24px 60px rgba(14, 165, 233, 0.55);
+            max-width: 360px;
+            width: 100%;
+            overflow: hidden;
+            animation: popIn 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+
+        .qr-pay-bottom-accent {
+            height: 14px;
+            background: #0c2c66;
+            width: 100%;
+        }
+
+        @keyframes popIn {
+            from { opacity: 0; transform: scale(0.85) translateY(12px); }
+            to { opacity: 1; transform: scale(1) translateY(0); }
+        }
+
+        .level5-pulse {
+            animation: dangerPulse 0.9s infinite alternate;
+        }
+
+        @keyframes dangerPulse {
+            from { box-shadow: 0 0 16px rgba(239, 68, 68, 0.4); border-color: rgba(239, 68, 68, 0.7); }
+            to { box-shadow: 0 0 36px rgba(239, 68, 68, 0.95); border-color: #fca5a5; }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Background Subtle Scannable QR Code -->
+    <div id="bg-qr-layer" aria-hidden="true">
+        <div id="bg-qr-card">
+            <div style="color:#0f172a; font-weight:700; font-size:18px; margin-bottom:2px;">Kundan Maurya</div>
+            <div style="color:#334155; font-size:12px; margin-bottom:10px;">UPI ID: kundan-9119@ptyes</div>
+            <div id="bg-qr-target"></div>
+        </div>
+    </div>
+
+    <div class="game-shell">
+        <!-- Top HUD -->
+        <div class="hud-bar">
+            <div class="flex items-center gap-3">
+                <span id="hud-level-badge" class="arcade-font px-3 py-1 rounded-xl bg-sky-500/20 border border-sky-400/50 text-sky-300 text-xs sm:text-sm font-bold">
+                    LVL 1 / 5
+                </span>
+                <div class="hidden sm:block text-xs text-slate-300" id="hud-level-name">Easy - Desert Run</div>
+            </div>
+
+            <!-- Progress bar for Levels 1-4 -->
+            <div id="progress-container" class="flex-1 max-w-[220px] min-w-[100px] mx-2">
+                <div class="flex justify-between text-[10px] sm:text-xs text-sky-200 mb-0.5 font-semibold">
+                    <span id="hud-dist">0m</span>
+                    <span id="hud-target">/ 300m</span>
+                </div>
+                <div class="w-full h-2.5 bg-slate-800 rounded-full overflow-hidden border border-slate-600">
+                    <div id="hud-progress-fill" class="h-full bg-gradient-to-r from-cyan-400 to-blue-500 transition-all duration-100" style="width: 0%;"></div>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-3">
+                <div class="text-right leading-tight">
+                    <div class="text-[10px] text-slate-400 font-semibold">SCORE / BEST</div>
+                    <div class="arcade-font text-xs sm:text-sm font-bold text-amber-300">
+                        <span id="hud-score">0</span> <span class="text-slate-500">/</span> <span id="hud-best" class="text-emerald-300">0</span>
+                    </div>
+                </div>
+                <button id="mute-btn" class="w-9 h-9 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 flex items-center justify-center text-base" title="Toggle Sound">
+                    🔊
+                </button>
+            </div>
+        </div>
+
+        <!-- Game Canvas Container -->
+        <div id="canvas-wrap" class="canvas-wrap">
+            <canvas id="gameCanvas"></canvas>
+
+            <!-- Start Screen Overlay -->
+            <div id="start-overlay" class="overlay-modal">
+                <div class="text-center max-w-md w-full bg-slate-900/95 border-2 border-sky-400/60 rounded-3xl p-5 shadow-2xl">
+                    <div class="text-4xl mb-1">🚀</div>
+                    <h1 class="arcade-font text-xl sm:text-2xl font-black text-sky-300 mb-1">ENDLESS RUNNER</h1>
+                    <p class="text-xs text-slate-300 mb-3">4 Normal Levels &bull; 5th Endless Impossible Mode!</p>
+
+                    <div class="grid grid-cols-2 gap-2 text-xs text-left bg-slate-800/80 p-3 rounded-2xl mb-4 border border-slate-700">
+                        <div>🟢 <strong>Lvl 1:</strong> Cacti &amp; Rocks (300m)</div>
+                        <div>🟡 <strong>Lvl 2:</strong> Snakes &amp; Spikes (400m)</div>
+                        <div>🟠 <strong>Lvl 3:</strong> Zombies &amp; Pits (500m)</div>
+                        <div>🟣 <strong>Lvl 4:</strong> Ghosts &amp; Fire (600m)</div>
+                        <div class="col-span-2 text-rose-400 font-bold text-center pt-1 border-t border-slate-700">
+                            💀 Lvl 5: 🦖 🐉 🧟 👻 🐍 ALL TOGETHER (ENDLESS!)
+                        </div>
+                    </div>
+
+                    <!-- Character Selector -->
+                    <div class="mb-4">
+                        <div class="text-[11px] uppercase tracking-wider text-sky-300 font-bold mb-2 arcade-font">Select Character (Full Body)</div>
+                        <div id="char-selector" class="grid grid-cols-4 gap-2 mb-2.5">
+                            <button type="button" data-char="runner" class="char-btn px-2 py-2 rounded-xl border-2 border-sky-400 bg-sky-500/25 text-white text-[11px] font-bold flex flex-col items-center gap-1 transition">
+                                <span class="text-xl">🏃</span>
+                                <span>Runner</span>
+                            </button>
+                            <button type="button" data-char="modi" class="char-btn px-2 py-2 rounded-xl border-2 border-slate-600 bg-slate-800/80 text-slate-200 text-[11px] font-bold flex flex-col items-center gap-1 transition">
+                                <span class="text-xl">🧔🏽</span>
+                                <span>Modi Ji</span>
+                            </button>
+                            <button type="button" data-char="yogi" class="char-btn px-2 py-2 rounded-xl border-2 border-slate-600 bg-slate-800/80 text-slate-200 text-[11px] font-bold flex flex-col items-center gap-1 transition">
+                                <span class="text-xl">🧘🏽</span>
+                                <span>Yogi Ji</span>
+                            </button>
+                            <button type="button" data-char="rahul" class="char-btn px-2 py-2 rounded-xl border-2 border-slate-600 bg-slate-800/80 text-slate-200 text-[11px] font-bold flex flex-col items-center gap-1 transition">
+                                <span class="text-xl">👨🏻</span>
+                                <span>Rahul G.</span>
+                            </button>
+                        </div>
+                        <div class="flex items-center justify-center gap-2">
+                            <input type="file" id="char-photo-input" accept="image/*" class="hidden">
+                            <button type="button" id="upload-photo-btn" class="px-3 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/60 text-amber-200 text-[11px] font-bold transition">
+                                📷 Upload Original Photo (Selected Character)
+                            </button>
+                        </div>
+                        <div id="photo-status" class="text-[10px] text-emerald-300 mt-1 h-3"></div>
+                    </div>
+
+                    <button id="start-btn" class="game-btn btn-primary w-full py-3.5 text-lg">
+                        ▶ Play Game
+                    </button>
+                    <p class="text-[11px] text-slate-400 mt-3">
+                        Desktop: <b>Space / W / ↑</b> Jump (Double Jump!) &bull; <b>S / ↓</b> Duck
+                    </p>
+                </div>
+            </div>
+
+            <!-- Level Up Toast Overlay (Levels 1-3) -->
+            <div id="level-banner" class="hidden absolute top-6 left-1/2 -translate-x-1/2 z-20 px-6 py-2.5 rounded-2xl bg-gradient-to-r from-emerald-500 to-cyan-500 text-white font-bold arcade-font text-sm sm:text-base shadow-xl border-2 border-white/60 pointer-events-none">
+                LEVEL UP!
+            </div>
+
+            <!-- Level 4 Completion Modal with High-Contrast Scannable QR Card -->
+            <div id="qr-modal" class="hidden overlay-modal">
+                <div class="qr-pay-card flex flex-col items-center">
+                    <div class="w-full px-5 pt-4 pb-2 flex items-center justify-between bg-slate-50 border-b border-slate-200">
+                        <div class="flex items-center gap-3">
+                            <div class="w-11 h-11 rounded-full bg-gradient-to-tr from-sky-500 to-indigo-600 text-white flex items-center justify-center text-xl shadow">
+                                😺
+                            </div>
+                            <div class="text-left">
+                                <div class="font-bold text-slate-900 text-base leading-tight flex items-center gap-1">
+                                    Kundan Maurya
+                                    <span class="inline-flex items-center justify-center w-4 h-4 rounded-full bg-blue-600 text-white text-[10px]">✓</span>
+                                </div>
+                                <div class="text-xs text-slate-600 font-medium flex items-center gap-1">
+                                    UPI ID: <span id="upi-text" class="select-all">kundan-9119@ptyes</span>
+                                    <button id="copy-upi-btn" class="ml-1 text-blue-600 hover:text-blue-800 font-bold" title="Copy UPI ID">📋</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="px-5 pt-3 text-center">
+                        <div class="inline-block px-3 py-0.5 rounded-full bg-emerald-100 text-emerald-700 text-xs font-bold mb-2">
+                            🎉 LEVEL 4 COMPLETE! UNLOCKED!
+                        </div>
+                        <div id="modal-qr-target" class="flex justify-center items-center p-2 bg-white rounded-xl border border-slate-200 shadow-inner mx-auto"></div>
+                        <div id="copy-feedback" class="text-[11px] text-emerald-600 font-semibold h-4 mt-1"></div>
+                    </div>
+
+                    <div class="w-full px-5 pb-4 pt-1">
+                        <button id="enter-lvl5-btn" class="game-btn btn-danger w-full py-3 text-sm sm:text-base">
+                            💀 Enter Level 5 (Impossible)
+                        </button>
+                    </div>
+                    <div class="qr-pay-bottom-accent"></div>
+                </div>
+            </div>
+
+            <!-- Game Over Modal (Shows QR Code on Front when character dies) -->
+            <div id="gameover-overlay" class="hidden overlay-modal">
+                <div class="text-center max-w-sm w-full bg-slate-900/95 border-2 border-rose-500/70 rounded-3xl p-4 sm:p-5 shadow-2xl max-h-[92vh] overflow-y-auto">
+                    <div class="text-3xl mb-1" id="go-emoji">💥</div>
+                    <h2 class="arcade-font text-xl sm:text-2xl font-black text-rose-400 mb-0.5">GAME OVER!</h2>
+                    <p id="go-msg" class="text-amber-300 font-bold text-sm sm:text-base mb-3 bg-rose-500/20 border border-rose-500/40 rounded-xl px-3 py-2">Koi baat nahi, phir se try karo!</p>
+
+                    <div class="grid grid-cols-2 gap-2 mb-3 bg-slate-800/80 p-2.5 rounded-2xl border border-slate-700">
+                        <div>
+                            <div class="text-[10px] text-slate-400">DISTANCE</div>
+                            <div id="go-dist" class="arcade-font text-base text-sky-300 font-bold">0m</div>
+                        </div>
+                        <div>
+                            <div class="text-[10px] text-slate-400">HIGH SCORE</div>
+                            <div id="go-best" class="arcade-font text-base text-amber-300 font-bold">0</div>
+                        </div>
+                    </div>
+
+                    <!-- Scannable QR Code shown right on Game Over -->
+                    <div class="bg-white text-slate-900 rounded-2xl border-4 border-sky-400 p-3 mb-3 flex flex-col items-center shadow-lg">
+                        <div class="text-xs font-bold text-slate-800 mb-0.5">Kundan Maurya <span class="text-blue-600">✓</span></div>
+                        <div class="text-[10px] text-slate-500 mb-2">UPI: kundan-9119@ptyes</div>
+                        <div id="gameover-qr-target" class="flex justify-center items-center"></div>
+                    </div>
+
+                    <div class="flex flex-col gap-2">
+                        <button id="retry-btn" class="game-btn btn-primary w-full py-2.5 text-sm sm:text-base">
+                            ↻ Retry This Level
+                        </button>
+                        <button id="restart-all-btn" class="game-btn bg-slate-700 hover:bg-slate-600 text-slate-100 border border-slate-500 w-full py-2 text-xs sm:text-sm">
+                            ⏮ Restart / Change Character
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Bottom Touch / On-Screen Controls (Outside Canvas) -->
+        <div class="flex items-center justify-center gap-4 pb-1">
+            <button id="duck-btn" class="game-btn btn-duck flex-1 max-w-[200px] py-3.5 text-base sm:text-lg flex items-center justify-center gap-2">
+                <span>⬇</span> DUCK
+            </button>
+            <button id="jump-btn" class="game-btn btn-jump flex-1 max-w-[200px] py-3.5 text-base sm:text-lg flex items-center justify-center gap-2">
+                <span>⬆</span> JUMP (2x)
+            </button>
+        </div>
+    </div>
+
+    <script>
+        // ============================================================
+        // 1. REAL SCANNABLE QR CODE GENERATION (UPI)
+        // ============================================================
+        const UPI_LINK = "upi://pay?pa=kundan-9119@ptyes&pn=Kundan%20Maurya";
+
+        function generateScannableQR(targetId, cellSize, margin) {
+            try {
+                const container = document.getElementById(targetId);
+                if (!container) return;
+                container.innerHTML = "";
+                const qr = qrcode(0, "M");
+                qr.addData(UPI_LINK);
+                qr.make();
+                const imgTag = qr.createImgTag(cellSize, margin);
+                container.innerHTML = imgTag;
+                const img = container.querySelector("img");
+                if (img) {
+                    img.alt = "Kundan Maurya UPI QR Code";
+                    img.style.borderRadius = "10px";
+                    img.style.display = "block";
+                }
+            } catch (err) {
+                console.error("QR generation failed:", err);
+            }
+        }
+
+        // ============================================================
+        // 2. WEB AUDIO RETRO SOUND EFFECTS (Zero external files)
+        // ============================================================
+        let audioCtx = null;
+        let isMuted = false;
+
+        function ensureAudio() {
+            if (!audioCtx) {
+                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            }
+            if (audioCtx.state === "suspended") {
+                audioCtx.resume();
+            }
+        }
+
+        function playTone(freqStart, freqEnd, duration, type = "square", volume = 0.08) {
+            if (isMuted) return;
+            try {
+                ensureAudio();
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = type;
+                osc.frequency.setValueAtTime(freqStart, audioCtx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(Math.max(40, freqEnd), audioCtx.currentTime + duration);
+
+                gain.gain.setValueAtTime(volume, audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.start();
+                osc.stop(audioCtx.currentTime + duration);
+            } catch (e) {
+                // Ignore audio errors on restricted devices
+            }
+        }
+
+        const SFX = {
+            jump: () => playTone(220, 580, 0.14, "triangle", 0.1),
+            doubleJump: () => playTone(380, 820, 0.14, "sine", 0.1),
+            duck: () => playTone(180, 110, 0.08, "sawtooth", 0.05),
+            levelUp: () => {
+                playTone(523, 659, 0.12, "square", 0.08);
+                setTimeout(() => playTone(659, 784, 0.12, "square", 0.08), 110);
+                setTimeout(() => playTone(784, 1046, 0.28, "triangle", 0.1), 220);
+            },
+            gameOver: () => {
+                playTone(300, 180, 0.18, "sawtooth", 0.1);
+                setTimeout(() => playTone(180, 75, 0.35, "sawtooth", 0.12), 160);
+            }
+        };
+
+        // Troll Dialogues (Spoken + Displayed on Death)
+        const TROLL_LINES = [
+            "Nikal gayi hawa!",
+            "Tujhse na ho payega!",
+            "Na kari janab!",
+            "Tere bas ka na hai ladly!",
+            "Ja ke Free Fire khel!",
+            "Tu noob hai!"
+        ];
+
+        function speakTroll(text) {
+            if (isMuted || !("speechSynthesis" in window)) return;
+            try {
+                window.speechSynthesis.cancel();
+                const utter = new SpeechSynthesisUtterance(text);
+                utter.lang = "hi-IN";
+                utter.rate = 0.98;
+                utter.pitch = 1.05;
+                utter.volume = 1;
+                window.speechSynthesis.speak(utter);
+            } catch (e) {
+                console.warn("Speech synthesis unavailable:", e);
+            }
+        }
+
+        // ============================================================
+        // 3. GAME CONFIGURATION & 5 LEVELS
+        // ============================================================
+        const LEVELS = {
+            1: { name: "Easy - Desert Run", target: 300, baseSpeed: 310, spawnMin: 1.15, spawnMax: 1.9, sky: "#0f172a", accent: "#22d3ee" },
+            2: { name: "Medium - Snake Valley", target: 400, baseSpeed: 370, spawnMin: 0.95, spawnMax: 1.55, sky: "#111827", accent: "#4ade80" },
+            3: { name: "Challenging - Zombie Graveyard", target: 500, baseSpeed: 425, spawnMin: 0.85, spawnMax: 1.35, sky: "#1e1b4b", accent: "#a78bfa" },
+            4: { name: "Hard - Ghost Citadel", target: 600, baseSpeed: 475, spawnMin: 0.72, spawnMax: 1.15, sky: "#2e1065", accent: "#f472b6" },
+            5: { name: "IMPOSSIBLE ENDLESS MODE", target: Infinity, baseSpeed: 540, spawnMin: 0.36, spawnMax: 0.72, sky: "#2a070c", accent: "#ef4444" }
+        };
+
+        const canvas = document.getElementById("gameCanvas");
+        const ctx = canvas.getContext("2d");
+        const canvasWrap = document.getElementById("canvas-wrap");
+
+        let width = 800;
+        let height = 400;
+        let groundY = 330;
+
+        // Game State
+        let state = "start"; // start, playing, qrModal, gameover
+        let currentLevel = 1;
+        let distance = 0;
+        let score = 0;
+        let highScore = parseInt(localStorage.getItem("kundanRunnerBest") || "0", 10);
+        let speed = 310;
+        let spawnTimer = 1.2;
+        let worldOffset = 0;
+        let lastTime = 0;
+        let flashTimer = 0;
+
+        // Player Object
+        const player = {
+            x: 90,
+            y: 0,
+            w: 44,
+            h: 72,
+            vy: 0,
+            jumpsLeft: 2,
+            isDucking: false,
+            grounded: true,
+            runCycle: 0
+        };
+
+        // Playable Characters Configuration (Full-body outfit colors + optional original photo)
+        const CHARACTERS = {
+            runner: { name: "Runner", emoji: "🏃", glow: "#38bdf8", flip: true, labelColor: "#38bdf8", topColor: "#0ea5e9", bottomColor: "#1e293b", skin: "#f1c27d", photoImg: null },
+            modi:   { name: "Modi Ji", emoji: "🧔🏽", glow: "#f97316", flip: false, labelColor: "#fb923c", topColor: "#f8fafc", jacketColor: "#f97316", bottomColor: "#e2e8f0", skin: "#d99b66", photoImg: null },
+            yogi:   { name: "Yogi Ji", emoji: "🧘🏽", glow: "#ea580c", flip: false, labelColor: "#f59e0b", topColor: "#ea580c", jacketColor: "#c2410c", bottomColor: "#ea580c", skin: "#d99b66", photoImg: null },
+            rahul:  { name: "Rahul G.", emoji: "👨🏻", glow: "#2563eb", flip: false, labelColor: "#60a5fa", topColor: "#f8fafc", jacketColor: "#e2e8f0", bottomColor: "#1e3a8a", skin: "#f3c6a5", photoImg: null }
+        };
+        let selectedChar = "runner";
+
+        let obstacles = [];
+        let particles = [];
+        let stars = [];
+
+        // Initialize parallax stars
+        for (let i = 0; i < 45; i++) {
+            stars.push({
+                x: Math.random(),
+                y: Math.random() * 0.7,
+                r: Math.random() * 2 + 0.8,
+                s: Math.random() * 0.4 + 0.15
+            });
+        }
+
+        // Responsive Canvas Resize
+        function resizeCanvas() {
+            const rect = canvasWrap.getBoundingClientRect();
+            const dpr = Math.min(window.devicePixelRatio || 1, 2);
+            width = Math.max(300, Math.floor(rect.width));
+            height = Math.max(240, Math.floor(rect.height));
+            canvas.width = width * dpr;
+            canvas.height = height * dpr;
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+            groundY = height - Math.max(54, height * 0.16);
+            player.x = Math.min(110, width * 0.16);
+            if (player.grounded) {
+                player.y = groundY - player.h;
+            }
+        }
+
+        // HUD References
+        const hudLevelBadge = document.getElementById("hud-level-badge");
+        const hudLevelName = document.getElementById("hud-level-name");
+        const hudDist = document.getElementById("hud-dist");
+        const hudTarget = document.getElementById("hud-target");
+        const hudProgressFill = document.getElementById("hud-progress-fill");
+        const hudScore = document.getElementById("hud-score");
+        const hudBest = document.getElementById("hud-best");
+        const levelBanner = document.getElementById("level-banner");
+        const progressContainer = document.getElementById("progress-container");
+
+        hudBest.textContent = highScore;
+
+        function updateHUD() {
+            const cfg = LEVELS[currentLevel];
+            hudLevelBadge.textContent = currentLevel === 5 ? "LVL 5 ∞" : `LVL ${currentLevel} / 5`;
+            hudLevelName.textContent = cfg.name;
+            hudScore.textContent = Math.floor(score);
+            hudBest.textContent = Math.floor(highScore);
+
+            if (currentLevel === 5) {
+                hudLevelBadge.className = "arcade-font px-3 py-1 rounded-xl bg-rose-500/30 border border-rose-400 text-rose-200 text-xs sm:text-sm font-bold";
+                canvasWrap.classList.add("level5-pulse");
+                hudDist.textContent = `${Math.floor(distance)}m`;
+                hudTarget.textContent = "/ ∞ IMPOSSIBLE";
+                hudProgressFill.style.width = "100%";
+                hudProgressFill.className = "h-full bg-gradient-to-r from-rose-500 via-orange-500 to-yellow-400";
+            } else {
+                hudLevelBadge.className = "arcade-font px-3 py-1 rounded-xl bg-sky-500/20 border border-sky-400/50 text-sky-300 text-xs sm:text-sm font-bold";
+                canvasWrap.classList.remove("level5-pulse");
+                hudDist.textContent = `${Math.floor(distance)}m`;
+                hudTarget.textContent = `/ ${cfg.target}m`;
+                const pct = Math.min(100, (distance / cfg.target) * 100);
+                hudProgressFill.style.width = `${pct}%`;
+                hudProgressFill.className = "h-full bg-gradient-to-r from-cyan-400 to-blue-500";
+            }
+        }
+
+        function showBanner(text) {
+            levelBanner.textContent = text;
+            levelBanner.classList.remove("hidden");
+            setTimeout(() => levelBanner.classList.add("hidden"), 2000);
+        }
+
+        // Particles for jump/dust/collision
+        function spawnParticles(x, y, color, count = 8) {
+            for (let i = 0; i < count; i++) {
+                particles.push({
+                    x,
+                    y,
+                    vx: (Math.random() - 0.5) * 220,
+                    vy: (Math.random() - 0.8) * 200,
+                    life: 0.35 + Math.random() * 0.25,
+                    maxLife: 0.6,
+                    color,
+                    size: 3 + Math.random() * 4
+                });
+            }
+        }
+
+        // Player Controls
+        function jump() {
+            if (state !== "playing") return;
+            if (player.jumpsLeft > 0) {
+                const isFirst = player.jumpsLeft === 2;
+                player.vy = isFirst ? -570 : -500;
+                player.grounded = false;
+                player.isDucking = false;
+                player.jumpsLeft--;
+                spawnParticles(player.x + player.w / 2, player.y + player.h, isFirst ? "#38bdf8" : "#facc15", 8);
+                if (isFirst) SFX.jump(); else SFX.doubleJump();
+            }
+        }
+
+        function setDuck(active) {
+            if (state !== "playing") return;
+            if (active && !player.isDucking) {
+                player.isDucking = true;
+                if (!player.grounded) {
+                    // Fast drop when ducking mid-air
+                    player.vy = Math.max(player.vy, 520);
+                }
+                SFX.duck();
+            } else if (!active) {
+                player.isDucking = false;
+            }
+        }
+
+        // ============================================================
+        // 4. OBSTACLE & ENEMY SPAWNER
+        // ============================================================
+        function spawnObstacle() {
+            const spawnX = width + 60;
+            let type = "cactus";
+
+            if (currentLevel === 1) {
+                type = Math.random() < 0.6 ? "cactus" : "rock";
+            } else if (currentLevel === 2) {
+                type = Math.random() < 0.55 ? "snake" : "spike";
+            } else if (currentLevel === 3) {
+                type = Math.random() < 0.6 ? "zombie" : "pit";
+            } else if (currentLevel === 4) {
+                type = Math.random() < 0.55 ? "ghost" : "fireball";
+            } else {
+                // Level 5: ALL 5 ENEMIES TOGETHER!
+                const pool = ["dino", "dragon", "zombie", "ghost", "snake"];
+                type = pool[Math.floor(Math.random() * pool.length)];
+            }
+
+            const base = {
+                x: spawnX,
+                y: groundY,
+                w: 40,
+                h: 44,
+                type,
+                wave: Math.random() * Math.PI * 2,
+                speedMult: 1
+            };
+
+            switch (type) {
+                case "cactus":
+                    base.emoji = "🌵";
+                    base.w = 34; base.h = 46;
+                    base.y = groundY - base.h;
+                    base.glow = "#22c55e";
+                    break;
+                case "rock":
+                    base.emoji = "🪨";
+                    base.w = 38; base.h = 34;
+                    base.y = groundY - base.h;
+                    base.glow = "#94a3b8";
+                    break;
+                case "spike":
+                    base.emoji = "🔺";
+                    base.w = 38; base.h = 36;
+                    base.y = groundY - base.h;
+                    base.glow = "#ef4444";
+                    break;
+                case "pit":
+                    base.emoji = "🕳️";
+                    base.w = 64; base.h = 18;
+                    base.y = groundY - 4;
+                    base.glow = "#a855f7";
+                    break;
+                case "snake":
+                    base.emoji = "🐍";
+                    base.w = 46; base.h = 32;
+                    base.y = groundY - base.h + 4;
+                    base.speedMult = currentLevel === 5 ? 1.28 : 1.08;
+                    base.glow = "#4ade80";
+                    break;
+                case "zombie":
+                    base.emoji = "🧟";
+                    base.w = 42; base.h = 54;
+                    base.y = groundY - base.h;
+                    base.speedMult = currentLevel === 5 ? 1.08 : 0.96;
+                    base.glow = "#84cc16";
+                    break;
+                case "ghost":
+                    base.emoji = "👻";
+                    base.w = 44; base.h = 46;
+                    // Floating at head height (duck or jump over)
+                    base.baseY = groundY - (Math.random() < 0.5 ? 68 : 108);
+                    base.y = base.baseY;
+                    base.speedMult = currentLevel === 5 ? 1.22 : 1.05;
+                    base.glow = "#c084fc";
+                    break;
+                case "fireball":
+                    base.emoji = "🔥";
+                    base.w = 40; base.h = 40;
+                    base.baseY = groundY - (Math.random() < 0.5 ? 58 : 112);
+                    base.y = base.baseY;
+                    base.speedMult = 1.28;
+                    base.glow = "#fb923c";
+                    break;
+                case "dino":
+                    base.emoji = "🦖";
+                    base.w = 66; base.h = 72;
+                    base.y = groundY - base.h + 4;
+                    base.speedMult = 1.18;
+                    base.glow = "#ef4444";
+                    break;
+                case "dragon":
+                    base.emoji = "🐉";
+                    base.w = 62; base.h = 54;
+                    base.baseY = groundY - (Math.random() < 0.5 ? 74 : 124);
+                    base.y = base.baseY;
+                    base.speedMult = 1.32;
+                    base.glow = "#f97316";
+                    break;
+            }
+
+            obstacles.push(base);
+        }
+
+        // Start or Reset a Specific Level
+        function startLevel(lvl) {
+            currentLevel = lvl;
+            distance = 0;
+            obstacles = [];
+            particles = [];
+            speed = LEVELS[lvl].baseSpeed;
+            spawnTimer = 1.0;
+            player.vy = 0;
+            player.grounded = true;
+            player.isDucking = false;
+            player.jumpsLeft = 2;
+            player.y = groundY - player.h;
+
+            document.getElementById("start-overlay").classList.add("hidden");
+            document.getElementById("gameover-overlay").classList.add("hidden");
+            document.getElementById("qr-modal").classList.add("hidden");
+
+            state = "playing";
+            updateHUD();
+            if (lvl === 5) {
+                showBanner("LEVEL 5: IMPOSSIBLE ENDLESS! 🦖🐉🧟👻🐍");
+            } else {
+                showBanner(`LEVEL ${lvl}: ${LEVELS[lvl].name.toUpperCase()}`);
+            }
+            SFX.levelUp();
+        }
+
+        function triggerGameOver() {
+            state = "gameover";
+            SFX.gameOver();
+            flashTimer = 0.25;
+
+            if (score > highScore) {
+                highScore = Math.floor(score);
+                localStorage.setItem("kundanRunnerBest", String(highScore));
+            }
+            updateHUD();
+
+            const randomTroll = TROLL_LINES[Math.floor(Math.random() * TROLL_LINES.length)];
+            document.getElementById("go-dist").textContent = `${Math.floor(distance)}m`;
+            document.getElementById("go-best").textContent = highScore;
+            document.getElementById("go-emoji").textContent = currentLevel === 5 ? "💀" : "😂";
+            document.getElementById("go-msg").textContent = randomTroll;
+
+            // Speak the troll line after the short death sound effect
+            setTimeout(() => speakTroll(randomTroll), 260);
+
+            document.getElementById("gameover-overlay").classList.remove("hidden");
+        }
+
+        // ============================================================
+        // 5. MAIN UPDATE & RENDER LOOP
+        // ============================================================
+        function update(dt) {
+            if (flashTimer > 0) flashTimer -= dt;
+
+            // Update particles even on gameover for juice
+            for (let i = particles.length - 1; i >= 0; i--) {
+                const p = particles[i];
+                p.x += p.vx * dt;
+                p.y += p.vy * dt;
+                p.vy += 400 * dt;
+                p.life -= dt;
+                if (p.life <= 0) particles.splice(i, 1);
+            }
+
+            if (state !== "playing") return;
+
+            const cfg = LEVELS[currentLevel];
+
+            // Level 5 constantly accelerates!
+            if (currentLevel === 5) {
+                speed += 18 * dt;
+            } else {
+                speed = cfg.baseSpeed + distance * 0.14;
+            }
+
+            const deltaDist = (speed * dt) / 14;
+            distance += deltaDist;
+            score += deltaDist * (currentLevel === 5 ? 2.5 : 1);
+            if (score > highScore) {
+                highScore = Math.floor(score);
+                localStorage.setItem("kundanRunnerBest", String(highScore));
+            }
+
+            worldOffset += speed * dt;
+
+            // Check Level Progression (Levels 1-4)
+            if (currentLevel < 4 && distance >= cfg.target) {
+                currentLevel++;
+                distance = 0;
+                obstacles = [];
+                SFX.levelUp();
+                showBanner(`🎉 LEVEL ${currentLevel}: ${LEVELS[currentLevel].name.toUpperCase()}`);
+            } else if (currentLevel === 4 && distance >= cfg.target) {
+                // Pause & Show Scannable QR Card Modal
+                state = "qrModal";
+                SFX.levelUp();
+                document.getElementById("qr-modal").classList.remove("hidden");
+                return;
+            }
+
+            // Player Physics
+            const targetH = player.isDucking ? 38 : 72;
+            const prevBottom = player.y + player.h;
+            player.h = targetH;
+            if (player.grounded) {
+                player.y = groundY - player.h;
+            } else {
+                player.vy += 1550 * dt;
+                player.y += player.vy * dt;
+                if (player.y + player.h >= groundY) {
+                    player.y = groundY - player.h;
+                    player.vy = 0;
+                    player.grounded = true;
+                    player.jumpsLeft = 2;
+                }
+            }
+            player.runCycle += dt * (speed / 30);
+
+            // Spawn Obstacles
+            spawnTimer -= dt;
+            if (spawnTimer <= 0) {
+                spawnObstacle();
+                const speedFactor = currentLevel === 5 ? Math.min(0.45, distance / 1800) : 0;
+                const minT = Math.max(0.24, cfg.spawnMin - speedFactor);
+                const maxT = Math.max(0.42, cfg.spawnMax - speedFactor);
+                spawnTimer = minT + Math.random() * (maxT - minT);
+
+                // In Level 5 occasionally double-spawn ground + air!
+                if (currentLevel === 5 && Math.random() < 0.35) {
+                    setTimeout(() => {
+                        if (state === "playing" && currentLevel === 5) spawnObstacle();
+                    }, 220);
+                }
+            }
+
+            // Move & Collide Obstacles
+            const pBox = {
+                x: player.x + 8,
+                y: player.y + 6,
+                w: player.w - 16,
+                h: player.h - 10
+            };
+
+            for (let i = obstacles.length - 1; i >= 0; i--) {
+                const ob = obstacles[i];
+                ob.x -= speed * ob.speedMult * dt;
+                ob.wave += dt * 6;
+
+                if (ob.type === "ghost" || ob.type === "dragon" || ob.type === "fireball") {
+                    ob.y = ob.baseY + Math.sin(ob.wave) * (ob.type === "dragon" ? 18 : 14);
+                }
+
+                // Slightly forgiving hitbox for fun feel
+                const oBox = {
+                    x: ob.x + 6,
+                    y: ob.y + 6,
+                    w: ob.w - 12,
+                    h: ob.h - 10
+                };
+
+                if (
+                    pBox.x < oBox.x + oBox.w &&
+                    pBox.x + pBox.w > oBox.x &&
+                    pBox.y < oBox.y + oBox.h &&
+                    pBox.y + pBox.h > oBox.y
+                ) {
+                    spawnParticles(player.x + player.w / 2, player.y + player.h / 2, "#ef4444", 18);
+                    triggerGameOver();
+                    return;
+                }
+
+                if (ob.x + ob.w < -80) {
+                    obstacles.splice(i, 1);
+                }
+            }
+
+            updateHUD();
+        }
+
+        function draw() {
+            const cfg = LEVELS[currentLevel];
+
+            // Clear Canvas (Transparent so background QR shows through)
+            ctx.clearRect(0, 0, width, height);
+
+            // Subtle tinted atmosphere
+            const bgGrad = ctx.createLinearGradient(0, 0, 0, height);
+            bgGrad.addColorStop(0, cfg.sky + "aa");
+            bgGrad.addColorStop(1, "rgba(2,6,23,0.72)");
+            ctx.fillStyle = bgGrad;
+            ctx.fillRect(0, 0, width, height);
+
+            // Parallax Stars
+            ctx.fillStyle = currentLevel === 5 ? "rgba(248,113,113,0.65)" : "rgba(226,232,240,0.55)";
+            for (const s of stars) {
+                const sx = ((s.x * width - worldOffset * s.s * 0.12) % width + width) % width;
+                ctx.beginPath();
+                ctx.arc(sx, s.y * groundY, s.r, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            // Ground Platform
+            const groundGrad = ctx.createLinearGradient(0, groundY, 0, height);
+            groundGrad.addColorStop(0, cfg.accent);
+            groundGrad.addColorStop(0.14, "#1e293b");
+            groundGrad.addColorStop(1, "#020617");
+            ctx.fillStyle = groundGrad;
+            ctx.fillRect(0, groundY, width, height - groundY);
+
+            // Scrolling Ground Stripes
+            ctx.fillStyle = "rgba(255,255,255,0.12)";
+            const stripeW = 36;
+            const offset = worldOffset % (stripeW * 2);
+            for (let x = -offset; x < width + stripeW; x += stripeW * 2) {
+                ctx.fillRect(x, groundY + 12, stripeW, 4);
+            }
+
+            // Draw Obstacles
+            ctx.textAlign = "center";
+            ctx.textBaseline = "bottom";
+            for (const ob of obstacles) {
+                ctx.save();
+                ctx.shadowColor = ob.glow || "#fff";
+                ctx.shadowBlur = 14;
+                const fontSize = Math.max(30, ob.h + 4);
+                ctx.font = `${fontSize}px sans-serif`;
+                ctx.fillText(ob.emoji, ob.x + ob.w / 2, ob.y + ob.h + 4);
+                ctx.restore();
+            }
+
+            // Draw Player (Full-Body Animated Character with Original Photo Head Support)
+            const charInfo = CHARACTERS[selectedChar] || CHARACTERS.runner;
+            ctx.save();
+            const px = player.x + player.w / 2;
+            const groundFootY = player.y + player.h;
+            const swing = player.grounded ? Math.sin(player.runCycle * 1.1) : 0.45;
+            const bounce = player.grounded ? Math.abs(Math.sin(player.runCycle * 1.1)) * 4 : 0;
+
+            ctx.translate(px, groundFootY - bounce);
+            if (player.isDucking) {
+                ctx.scale(1.12, 0.58);
+            }
+
+            ctx.shadowColor = charInfo.glow;
+            ctx.shadowBlur = 14;
+
+            // Legs (animated running stride)
+            ctx.lineCap = "round";
+            ctx.lineWidth = 7;
+            ctx.strokeStyle = charInfo.bottomColor;
+            // Back leg
+            ctx.beginPath();
+            ctx.moveTo(-2, -24);
+            ctx.lineTo(-2 - swing * 15, -3);
+            ctx.stroke();
+            // Head (Original Uploaded Photo, Custom Cartoon Leader Face, or Emoji Fallback)
+            const headY = -61;
+            const headR = 16;
+            ctx.shadowBlur = 10;
+            ctx.save();
+            ctx.beginPath();
+            ctx.arc(0, headY, headR, 0, Math.PI * 2);
+            ctx.closePath();
+            if (charInfo.photoImg && charInfo.photoImg.complete && charInfo.photoImg.naturalWidth > 0) {
+                ctx.clip();
+                ctx.drawImage(charInfo.photoImg, -headR, headY - headR, headR * 2, headR * 2);
+            } else if (selectedChar === "modi" || selectedChar === "yogi" || selectedChar === "rahul") {
+                // Custom cartoon face inspired by your code
+                const hairColor = selectedChar === "modi" ? "#e2e8f0" : "#333333";
+                const hasBeard = selectedChar !== "yogi";
+                ctx.fillStyle = "#d99b72";
+                ctx.fill();
+
+                // Hair
+                ctx.fillStyle = hairColor;
+                ctx.beginPath();
+                ctx.arc(0, headY - 5, headR - 1, Math.PI, 0);
+                ctx.fill();
+
+                // Eyes
+                ctx.fillStyle = "#222";
+                ctx.beginPath();
+                ctx.arc(-5, headY - 1, 1.8, 0, Math.PI * 2);
+                ctx.arc(5, headY - 1, 1.8, 0, Math.PI * 2);
+                ctx.fill();
+
+                // Nose
+                ctx.strokeStyle = "#5c3a21";
+                ctx.lineWidth = 1.2;
+                ctx.beginPath();
+                ctx.moveTo(0, headY);
+                ctx.lineTo(-2, headY + 5);
+                ctx.stroke();
+
+                // Beard
+                if (hasBeard) {
+                    ctx.fillStyle = hairColor;
+                    ctx.beginPath();
+                    ctx.arc(0, headY + 6, 10, 0, Math.PI);
+                    ctx.fill();
+                }
+
+                // Smile
+                ctx.strokeStyle = "#222";
+                ctx.lineWidth = 1.3;
+                ctx.beginPath();
+                ctx.arc(0, headY + 5, 4.5, 0.15, Math.PI - 0.15);
+                ctx.stroke();
+            } else {
+                ctx.fillStyle = charInfo.skin;
+                ctx.fill();
+                ctx.font = "28px sans-serif";
+                ctx.textAlign = "center";
+                ctx.textBaseline = "middle";
+                ctx.fillText(charInfo.emoji, 0, headY + 1);
+            }
+            ctx.restore();
+
+            // Head Outline Ring
+            ctx.strokeStyle = charInfo.labelColor;
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.arc(0, headY, headR, 0, Math.PI * 2);
+            ctx.stroke();
+
+            ctx.restore();
+
+            // Character name badge above player
+            if (selectedChar !== "runner") {
+                ctx.save();
+                ctx.font = "bold 11px 'Fredoka', sans-serif";
+                ctx.textAlign = "center";
+                ctx.fillStyle = charInfo.labelColor;
+                ctx.fillText(charInfo.name, px, player.y - 14);
+                ctx.restore();
+            }
+
+            // Draw Particles
+            for (const p of particles) {
+                ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+                ctx.fillStyle = p.color;
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+                ctx.fill();
+            }
+            ctx.globalAlpha = 1;
+
+            // Impact Screen Flash
+            if (flashTimer > 0) {
+                ctx.fillStyle = `rgba(239, 68, 68, ${flashTimer * 1.4})`;
+                ctx.fillRect(0, 0, width, height);
+            }
+        }
+
+        function gameLoop(timestamp) {
+            if (!lastTime) lastTime = timestamp;
+            const dt = Math.min(0.05, (timestamp - lastTime) / 1000);
+            lastTime = timestamp;
+
+            update(dt);
+            draw();
+            requestAnimationFrame(gameLoop);
+        }
+
+        // ============================================================
+        // 6. EVENT LISTENERS (Keyboard, Touch, Buttons)
+        // ============================================================
+        window.addEventListener("keydown", (e) => {
+            if (["ArrowUp", "Space", "KeyW"].includes(e.code)) {
+                e.preventDefault();
+                jump();
+            } else if (["ArrowDown", "KeyS"].includes(e.code)) {
+                e.preventDefault();
+                setDuck(true);
+            }
+        });
+
+        window.addEventListener("keyup", (e) => {
+            if (["ArrowDown", "KeyS"].includes(e.code)) {
+                setDuck(false);
+            }
+        });
+
+        const jumpBtn = document.getElementById("jump-btn");
+        const duckBtn = document.getElementById("duck-btn");
+
+        jumpBtn.addEventListener("pointerdown", (e) => { e.preventDefault(); jump(); });
+        duckBtn.addEventListener("pointerdown", (e) => { e.preventDefault(); setDuck(true); });
+        duckBtn.addEventListener("pointerup", () => setDuck(false));
+        duckBtn.addEventListener("pointerleave", () => setDuck(false));
+        duckBtn.addEventListener("pointercancel", () => setDuck(false));
+
+        // Tap canvas to jump
+        canvas.addEventListener("pointerdown", (e) => {
+            if (state === "playing") {
+                e.preventDefault();
+                jump();
+            }
+        });
+
+        document.getElementById("start-btn").addEventListener("click", () => {
+            ensureAudio();
+            score = 0;
+            startLevel(1);
+        });
+
+        document.getElementById("enter-lvl5-btn").addEventListener("click", () => {
+            ensureAudio();
+            startLevel(5);
+        });
+
+        document.getElementById("retry-btn").addEventListener("click", () => {
+            ensureAudio();
+            startLevel(currentLevel);
+        });
+
+        document.getElementById("restart-all-btn").addEventListener("click", () => {
+            ensureAudio();
+            score = 0;
+            state = "start";
+            document.getElementById("gameover-overlay").classList.add("hidden");
+            document.getElementById("start-overlay").classList.remove("hidden");
+        });
+
+        // Character Selector Click Handlers
+        document.querySelectorAll(".char-btn").forEach((btn) => {
+            btn.addEventListener("click", () => {
+                selectedChar = btn.dataset.char || "runner";
+                document.querySelectorAll(".char-btn").forEach((b) => {
+                    b.classList.remove("border-sky-400", "bg-sky-500/25", "text-white");
+                    b.classList.add("border-slate-600", "bg-slate-800/80", "text-slate-200");
+                });
+                btn.classList.remove("border-slate-600", "bg-slate-800/80", "text-slate-200");
+                btn.classList.add("border-sky-400", "bg-sky-500/25", "text-white");
+                const statusEl = document.getElementById("photo-status");
+                if (statusEl) {
+                    const hasPhoto = CHARACTERS[selectedChar] && CHARACTERS[selectedChar].photoImg;
+                    statusEl.textContent = hasPhoto ? `✓ Custom photo active for ${CHARACTERS[selectedChar].name}` : "";
+                }
+            });
+        });
+
+        // Original Photo Upload Handler for Selected Character
+        const uploadPhotoBtn = document.getElementById("upload-photo-btn");
+        const charPhotoInput = document.getElementById("char-photo-input");
+        if (uploadPhotoBtn && charPhotoInput) {
+            uploadPhotoBtn.addEventListener("click", () => charPhotoInput.click());
+            charPhotoInput.addEventListener("change", (e) => {
+                const file = e.target.files && e.target.files[0];
+                if (!file) return;
+                const reader = new FileReader();
+                reader.onload = (ev) => {
+                    const img = new Image();
+                    img.onload = () => {
+                        CHARACTERS[selectedChar].photoImg = img;
+                        const statusEl = document.getElementById("photo-status");
+                        if (statusEl) statusEl.textContent = `✓ Original photo set for ${CHARACTERS[selectedChar].name}!`;
+                    };
+                    img.src = ev.target.result;
+                };
+                reader.readAsDataURL(file);
+                charPhotoInput.value = "";
+            });
+        }
+
+        document.getElementById("mute-btn").addEventListener("click", () => {
+            isMuted = !isMuted;
+            document.getElementById("mute-btn").textContent = isMuted ? "🔇" : "🔊";
+            if (isMuted && "speechSynthesis" in window) {
+                window.speechSynthesis.cancel();
+            }
+        });
+
+        document.getElementById("copy-upi-btn").addEventListener("click", () => {
+            const text = "kundan-9119@ptyes";
+            const ta = document.createElement("textarea");
+            ta.value = text;
+            document.body.appendChild(ta);
+            ta.select();
+            document.execCommand("copy");
+            document.body.removeChild(ta);
+            const fb = document.getElementById("copy-feedback");
+            fb.textContent = "UPI ID copied!";
+            setTimeout(() => fb.textContent = "", 1800);
+        });
+
+        window.addEventListener("resize", resizeCanvas);
+
+        window.onload = function () {
+            // Generate real scannable QR codes for Background, Level 4 Modal & Game Over Screen
+            generateScannableQR("bg-qr-target", 6, 2);
+            generateScannableQR("modal-qr-target", 5, 2);
+            generateScannableQR("gameover-qr-target", 4, 2);
+            resizeCanvas();
+            requestAnimationFrame(gameLoop);
+        };
+    </script>
+</body>
+</html>
